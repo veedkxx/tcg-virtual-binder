@@ -31,6 +31,14 @@ describe('cardRect', () => {
       expect(r.y).toBeGreaterThan(0)
     }
   })
+
+  it('com zoom, pega só o meio', () => {
+    const near = cardRect(1080, 1920)
+    const zoomed = cardRect(1080, 1920, 2)
+    expect(zoomed.width).toBeCloseTo(near.width / 2)
+    expect(zoomed.x + zoomed.width / 2).toBeCloseTo(540)
+    expect(zoomed.y + zoomed.height / 2).toBeCloseTo(960)
+  })
 })
 
 it('prepareText separa texto escuro do fundo mesmo com a luz variando', () => {

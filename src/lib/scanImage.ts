@@ -10,11 +10,12 @@ export const FRAME_SCALE = 0.9
 
 /**
  * Onde está a moldura dentro do quadro da câmera. A tela mostra o vídeo com `object-cover` numa
- * área com a proporção da carta, então as sobras laterais (ou de cima e baixo) ficam de fora.
+ * área com a proporção da carta, então as sobras laterais (ou de cima e baixo) ficam de fora. `zoom`
+ * é a ampliação feita na tela.
  */
-export function cardRect(videoWidth: number, videoHeight: number) {
+export function cardRect(videoWidth: number, videoHeight: number, zoom = 1) {
   const visibleWidth = Math.min(videoWidth, videoHeight * CARD_RATIO)
-  const width = visibleWidth * FRAME_SCALE
+  const width = (visibleWidth * FRAME_SCALE) / zoom
   const height = width / CARD_RATIO
   return { x: (videoWidth - width) / 2, y: (videoHeight - height) / 2, width, height }
 }
@@ -24,13 +25,14 @@ export type Treatment = 'contrast' | 'binary'
 /**
  * Prepara a faixa do número para a leitura, comparando cada ponto com a média em volta: apaga o
  * fundo colorido e o brilho, que mudam de carta para carta. `contrast` mantém tons de cinza e
- * `binary` deixa só preto e branco; cada um lê cartas que o outro erra.
+ * `binary` deixa só preto e branco; cada um lê cartas que o outro erra. `radius` é o alcance da média.
  */
 export function prepareText(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
   treatment: Treatment,
+  radius = Math.max(1, Math.round(height / 3)),
 ): Uint8ClampedArray {
   const gray = new Float64Array(width * height)
   let min = 255
@@ -54,7 +56,6 @@ export function prepareText(
     }
   }
 
-  const radius = Math.max(1, Math.round(height / 3))
   const out = new Uint8ClampedArray(rgba.length)
   for (let y = 0; y < height; y++) {
     const top = Math.max(0, y - radius) * (width + 1)

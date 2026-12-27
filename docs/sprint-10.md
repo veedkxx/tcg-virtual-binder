@@ -35,3 +35,12 @@ Branch: `sprint-10`, a partir de `master`.
 ## Deploy
 
 Sem migration nova. A câmera exige HTTPS (na Vercel já é; em desenvolvimento, `localhost` funciona).
+
+## Ajuste de foco (teste em um Galaxy A54)
+
+No primeiro teste em celular a câmera não focou na carta. O que mudou:
+
+- A tela abre com zoom de 2x: a carta fica a uns 20 cm, e não colada na câmera. Dá para usar 1x ou 3x.
+- Se a lente aberta não tem foco automático, o app procura outra traseira que tenha. "Trocar lente"
+  aparece quando há mais de uma. Tocar na imagem refaz o foco, se o navegador permitir.
+- "Tirar foto" usa a câmera do próprio celular e lê o número na foto (7 de 8 fotos simuladas).
