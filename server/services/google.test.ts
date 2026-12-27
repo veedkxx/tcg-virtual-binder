@@ -42,27 +42,23 @@ describe('parseIdToken', () => {
   })
 
   it('rejeita emissor desconhecido', () => {
-    expect(() =>
-      parseIdToken(makeToken({ iss: 'https://evil.example' }), CLIENT_ID, NOW),
-    ).toThrow()
+    expect(() => parseIdToken(makeToken({ iss: 'https://evil.example' }), CLIENT_ID, NOW)).toThrow()
   })
 
   it('rejeita token expirado', () => {
-    expect(() =>
-      parseIdToken(makeToken({ exp: NOW / 1000 - 1 }), CLIENT_ID, NOW),
-    ).toThrow()
+    expect(() => parseIdToken(makeToken({ exp: NOW / 1000 - 1 }), CLIENT_ID, NOW)).toThrow()
   })
 
   it('rejeita e-mail não verificado', () => {
-    expect(() =>
-      parseIdToken(makeToken({ email_verified: false }), CLIENT_ID, NOW),
-    ).toThrow(/verificado/)
+    expect(() => parseIdToken(makeToken({ email_verified: false }), CLIENT_ID, NOW)).toThrow(
+      /verificado/,
+    )
   })
 
   it('rejeita e-mail sem a marca de verificação', () => {
-    expect(() =>
-      parseIdToken(makeToken({ email_verified: undefined }), CLIENT_ID, NOW),
-    ).toThrow(/verificado/)
+    expect(() => parseIdToken(makeToken({ email_verified: undefined }), CLIENT_ID, NOW)).toThrow(
+      /verificado/,
+    )
   })
 
   it('rejeita lixo no lugar do token', () => {
