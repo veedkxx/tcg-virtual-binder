@@ -10,6 +10,8 @@ import {
   createCardReader,
   fingerprintOf,
   fingerprintOfUrl,
+  fingerprintsOfPhoto,
+  openPhoto,
   type CardReader,
 } from '@/lib/scanReader'
 import { useUiStore } from '@/store/ui'
@@ -57,9 +59,24 @@ const fetchByNumber = async (
   return items
 }
 
+/** Cartas com o número, a mais parecida com a imagem primeiro. */
+async function rankCards(cards: NumberedCard[], seen: Float64Array[]) {
+  const scored = await Promise.all(
+    cards.map(async (card) => {
+      const print = await fingerprintOfUrl(card.imageUrl)
+      return {
+        card,
+        score: print ? Math.max(...seen.map((s) => similarity(s, print))) : NO_IMAGE_SCORE,
+      }
+    }),
+  )
+  return scored.sort((a, b) => b.score - a.score)
+}
+
 /** Lê a câmera sem parar enquanto `active`, até reconhecer uma carta do catálogo. */
 export function useCardScanner(
   videoRef: RefObject<HTMLVideoElement | null>,
+  zoom: number,
   active: boolean,
   onFound: (result: ScanResult) => void,
 ) {
@@ -73,8 +90,10 @@ export function useCardScanner(
   /** Última carta reconhecida: não vale de novo enquanto não sair da frente da câmera. */
   const last = useRef<{ label: string; print: Float64Array } | null>(null)
   const found = useRef(onFound)
+  const zoomRef = useRef(zoom)
   useEffect(() => {
     found.current = onFound
+    zoomRef.current = zoom
   })
 
   useEffect(() => {
@@ -105,13 +124,7 @@ export function useCardScanner(
     const check = async (number: CardNumber, seen: Float64Array) => {
       const cards = await fetchByNumber(qc, number, language)
       if (cards.length === 0) return null
-      const scored = await Promise.all(
-        cards.map(async (card) => {
-          const print = await fingerprintOfUrl(card.imageUrl)
-          return { card, score: print ? similarity(seen, print) : NO_IMAGE_SCORE }
-        }),
-      )
-      scored.sort((a, b) => b.score - a.score)
+      const scored = await rankCards(cards, [seen])
       const best = scored[0]!.score
       const label = cardNumberLabel(number)
       const total = (points.get(label) ?? 0) + Math.max(best, MIN_SCORE)
@@ -124,7 +137,7 @@ export function useCardScanner(
         const video = videoRef.current
         if (video && video.videoWidth > 0 && !document.hidden) {
           try {
-            const photo = captureCard(video)
+            const photo = captureCard(video, zoomRef.current)
             const seen = fingerprintOf(photo)
             if (last.current && similarity(seen, last.current.print) < SAME_CARD_SIMILARITY) {
               last.current = null
@@ -159,5 +172,20 @@ export function useCardScanner(
     }
   }, [active, reader, language, qc, videoRef])
 
-  return { loading: !reader && !failed, failed, struggling, offline, sameCard }
+  /** Lê uma foto tirada com a câmera do aparelho; null = nenhum número do catálogo nela. */
+  const readPhoto = async (file: Blob): Promise<ScanResult | null> => {
+    if (!reader) return null
+    const photo = await openPhoto(file)
+    const seen = fingerprintsOfPhoto(photo)
+    for await (const numbers of reader.readPhoto(photo)) {
+      for (const number of numbers) {
+        const cards = await fetchByNumber(qc, number, language)
+        if (cards.length === 0) continue
+        return { number, cards: (await rankCards(cards, seen)).map((s) => s.card) }
+      }
+    }
+    return null
+  }
+
+  return { readPhoto, loading: !reader && !failed, failed, struggling, offline, sameCard }
 }

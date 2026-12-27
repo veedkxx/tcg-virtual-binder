@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, CameraOff, Loader2, LogIn, ScanLine } from 'lucide-react'
+import { ArrowLeft, Camera, CameraOff, Loader2, LogIn, ScanLine, SwitchCamera } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { cardNumberLabel, findCardNumbers } from '../../shared/cardNumber'
 import { LANGUAGE_LABELS } from '../../shared/languages'
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { loginUrl, useAuth } from '@/hooks/useAuth'
-import { useCamera, type CameraState } from '@/hooks/useCamera'
+import { useCamera, ZOOMS, type CameraState } from '@/hooks/useCamera'
 import { useCard } from '@/hooks/useCards'
 import { useCardScanner, useFindByNumber, type ScanResult } from '@/hooks/useCardScanner'
 import { useCollection } from '@/hooks/useCollection'
@@ -27,9 +27,15 @@ const CAMERA_PROBLEMS: Partial<Record<CameraState, string>> = {
 }
 
 export function ScanPage() {
-  const { videoRef, state: camera } = useCamera()
+  const { videoRef, state: camera, zoom, setZoom, digitalZoom, refocus, nextLens } = useCamera()
   const [result, setResult] = useState<ScanResult | null>(null)
-  const scanner = useCardScanner(videoRef, camera === 'ready' && !result, setResult)
+  const [readingPhoto, setReadingPhoto] = useState(false)
+  const scanner = useCardScanner(
+    videoRef,
+    digitalZoom,
+    camera === 'ready' && !result && !readingPhoto,
+    setResult,
+  )
   const language = useUiStore((s) => s.language)
 
   const status = scanner.failed
@@ -41,8 +47,8 @@ export function ScanPage() {
         : scanner.sameCard
           ? 'Esta carta você acabou de escanear. Coloque a próxima.'
           : scanner.struggling
-            ? 'Ainda não consegui ler. Aproxime até a carta preencher a moldura, evite reflexo e confira se o idioma escolhido é o da carta.'
-            : 'Encaixe a carta na moldura, com o número de baixo bem visível.'
+            ? 'Ainda não consegui ler. Se a imagem estiver embaçada, afaste a carta e aumente o zoom, ou use “Tirar foto”. Confira também se o idioma escolhido é o da carta.'
+            : 'Segure a carta a uns 20 cm e encaixe na moldura, com o número de baixo nítido.'
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -56,7 +62,14 @@ export function ScanPage() {
       {/* O vídeo continua montado com o resultado na tela: voltar a escanear é imediato. */}
       <div className={cn('mx-auto max-w-sm space-y-3', result && 'hidden')}>
         <div className="relative aspect-[63/88] overflow-hidden rounded-xl bg-muted">
-          <video ref={videoRef} playsInline muted className="size-full object-cover" />
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            onClick={() => void refocus()}
+            className="size-full object-cover"
+            style={{ transform: `scale(${digitalZoom})` }}
+          />
           {CAMERA_PROBLEMS[camera] ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm">
               <CameraOff className="size-8 text-muted-foreground" />
@@ -76,6 +89,33 @@ export function ScanPage() {
             {status}
           </p>
         )}
+        {camera === 'ready' && (
+          <div role="group" aria-label="Zoom" className="flex justify-center gap-2">
+            {ZOOMS.map((z) => (
+              <Button
+                key={z}
+                size="sm"
+                variant={z === zoom ? 'default' : 'outline'}
+                aria-pressed={z === zoom}
+                onClick={() => setZoom(z)}
+              >
+                {z}x
+              </Button>
+            ))}
+            {nextLens && (
+              <Button size="sm" variant="outline" onClick={nextLens}>
+                <SwitchCamera /> Trocar lente
+              </Button>
+            )}
+          </div>
+        )}
+        <PhotoButton
+          disabled={scanner.loading || scanner.failed}
+          busy={readingPhoto}
+          onBusy={setReadingPhoto}
+          read={scanner.readPhoto}
+          onFound={setResult}
+        />
         <NumberForm onFound={setResult} />
         <p className="text-center text-xs text-muted-foreground">
           Procurando cartas em {LANGUAGE_LABELS[language].toLowerCase()}. A imagem da câmera não sai
@@ -90,6 +130,69 @@ export function ScanPage() {
           onAgain={() => setResult(null)}
         />
       )}
+    </div>
+  )
+}
+
+/**
+ * Alternativa ao vídeo: a câmera do próprio celular, que foca melhor e troca de lente sozinha.
+ */
+function PhotoButton({
+  disabled,
+  busy,
+  onBusy,
+  read,
+  onFound,
+}: {
+  disabled: boolean
+  busy: boolean
+  onBusy: (busy: boolean) => void
+  read: (file: Blob) => Promise<ScanResult | null>
+  onFound: (result: ScanResult) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return
+    onBusy(true)
+    setMessage(null)
+    try {
+      const result = await read(file)
+      if (result) onFound(result)
+      else
+        setMessage(
+          'Não achei o número na foto. Tente com a carta reta, ocupando quase toda a foto.',
+        )
+    } catch {
+      setMessage('Não consegui ler esta foto. Tente de novo ou digite o número.')
+    } finally {
+      onBusy(false)
+      // Sem limpar, escolher o mesmo arquivo de novo não avisa.
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => void onFile(e.target.files?.[0])}
+      />
+      <Button
+        variant="outline"
+        className="w-full"
+        disabled={disabled || busy}
+        onClick={() => input.current?.click()}
+      >
+        {busy ? <Loader2 className="animate-spin" /> : <Camera />}
+        {busy ? 'Lendo a foto…' : 'Tirar foto'}
+      </Button>
+      {message && <p className="text-sm text-destructive">{message}</p>}
     </div>
   )
 }
