@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { loginUrl, useAuth, useLogout } from '@/hooks/useAuth'
-import { useCollection } from '@/hooks/useCollection'
+import { useCollection, useCompleteCollection } from '@/hooks/useCollection'
 import { cn } from '@/lib/utils'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -73,6 +73,7 @@ function AccountArea() {
 
 export function Layout() {
   const { data } = useCollection()
+  useCompleteCollection()
   const total = data?.totals.totalCards
 
   return (

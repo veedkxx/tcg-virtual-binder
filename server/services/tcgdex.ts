@@ -16,6 +16,7 @@ import {
   type Variant,
 } from '../../shared/copies.js'
 import type { Language } from '../../shared/languages.js'
+import { normalizeText, setIdOfCard } from '../../shared/text.js'
 import { AppError } from '../errors.js'
 
 const BASE_URL = 'https://api.tcgdex.net/v2'
@@ -120,6 +121,8 @@ export function clearTcgdexCache() {
 
 const ASSETS_URL = 'https://assets.tcgdex.net'
 const SERIES_TTL_MS = 24 * 60 * 60_000
+/** Se a consulta falhar, espera isto antes de tentar de novo (cada tentativa pode levar 8 s). */
+const SERIES_RETRY_MS = 60_000
 
 let seriesBySet: { at: number; map: Map<string, string> } | null = null
 let seriesPending: Promise<Map<string, string>> | null = null
@@ -150,17 +153,14 @@ function setSeries(): Promise<Map<string, string>> {
       return map
     } catch {
       // Sem a tabela, só não há reserva: a carta aparece "Sem imagem", como antes.
-      return seriesBySet?.map ?? new Map<string, string>()
+      const map = seriesBySet?.map ?? new Map<string, string>()
+      seriesBySet = { at: Date.now() - SERIES_TTL_MS + SERIES_RETRY_MS, map }
+      return map
     } finally {
       seriesPending = null
     }
   })()
   return seriesPending
-}
-
-/** Id da coleção a partir do id da carta ("sv03.5-001" → "sv03.5"). */
-function setIdOf(cardId: string, localId: string) {
-  return cardId.endsWith(`-${localId}`) ? cardId.slice(0, -localId.length - 1) : null
 }
 
 /**
@@ -177,7 +177,7 @@ async function withImageFallback<T extends { id?: string; localId?: string; imag
   const series = await setSeries()
   return cards.map((c) => {
     if (c.image || !c.id || !c.localId) return c
-    const set = setId ?? setIdOf(c.id, c.localId)
+    const set = setId ?? setIdOfCard(c.id, c.localId)
     const serie = set ? series.get(set) : undefined
     return serie ? { ...c, image: `${ASSETS_URL}/en/${serie}/${set}/${c.localId}` } : c
   })
@@ -242,10 +242,7 @@ function toVariants(raw: Record<string, boolean | null | undefined> | null | und
 
 /** "Poké Ball" → "poke-ball"; os valores em inglês já vêm assim ("pokeball", "set-logo"). */
 const slug = (s: string | null | undefined) =>
-  (s ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  normalizeText(s ?? '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
@@ -294,6 +291,10 @@ const assetUrl = (base: string | undefined) => (base ? `${base}.webp` : null)
 
 const SET_NOT_FOUND = { code: 'SET_NOT_FOUND', message: 'Coleção não encontrada.' }
 
+function toCardSummary(c: z.infer<typeof RawBriefSchema>): CardSummary {
+  return { id: c.id, localId: c.localId, name: c.name, imageUrl: imageUrl(c.image, 'low') }
+}
+
 function toSetSummary(s: z.infer<typeof RawSetBriefSchema>): SetSummary {
   return {
     id: s.id,
@@ -315,12 +316,7 @@ export const tcgdex: CardsProvider = {
     )
 
     return {
-      items: raw.map((c) => ({
-        id: c.id,
-        localId: c.localId,
-        name: c.name,
-        imageUrl: imageUrl(c.image, 'low'),
-      })),
+      items: raw.map(toCardSummary),
       page,
       pageSize,
       hasMore: raw.length === pageSize,
@@ -356,7 +352,7 @@ export const tcgdex: CardsProvider = {
       set: {
         id: c.set.id,
         name: c.set.name,
-        logoUrl: c.set.logo ? `${c.set.logo}.webp` : null,
+        logoUrl: assetUrl(c.set.logo),
         cardCount: c.set.cardCount?.total ?? null,
       },
     }
@@ -378,12 +374,7 @@ export const tcgdex: CardsProvider = {
     const cards = await withImageFallback(lang, s.cards, s.id)
     return {
       ...toSetSummary(s),
-      cards: cards.map((c) => ({
-        id: c.id,
-        localId: c.localId,
-        name: c.name,
-        imageUrl: imageUrl(c.image, 'low'),
-      })),
+      cards: cards.map(toCardSummary),
     }
   },
 
@@ -397,12 +388,7 @@ export const tcgdex: CardsProvider = {
         z.array(RawBriefSchema),
       ),
     )
-    return raw.map((c) => ({
-      id: c.id,
-      localId: c.localId,
-      name: c.name,
-      imageUrl: imageUrl(c.image, 'low'),
-    }))
+    return raw.map(toCardSummary)
   },
 
   async listIllustrators({ lang }) {

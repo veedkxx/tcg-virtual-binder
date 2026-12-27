@@ -33,6 +33,15 @@ export function createBindersRouter(deps: {
   const { binders, collection, wishlist, cards } = deps
   const router = Router()
 
+  /** Binder por Pokémon/artista, com a busca de origem. */
+  async function fromSearch(userId: string, binderId: string) {
+    const b = await binders.withTemplate(userId, binderId)
+    if (!b.search) {
+      throw new AppError(400, 'BINDER_HAS_NO_SEARCH', 'Esse binder não foi criado por uma busca.')
+    }
+    return { ...b, search: b.search }
+  }
+
   // Dados do usuário: nunca cachear.
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store')
@@ -56,7 +65,7 @@ export function createBindersRouter(deps: {
       const template = await buildSetTemplate(cards, language, detail, setType)
       set = { summary: detail, type: setType, template }
     }
-    let fromSearch
+    let searchOrigin
     if (search) {
       const { cardIds, ...origin } = search
       const found = await searchCandidates(cards, language, origin)
@@ -70,21 +79,18 @@ export function createBindersRouter(deps: {
         )
       }
       const excluded = found.filter((c) => !chosen.has(c.id)).map((c) => c.id)
-      fromSearch = { search: origin, template, excluded }
+      searchOrigin = { search: origin, template, excluded }
     }
     res
       .status(201)
-      .json(await binders.create(userId, { name, language, set, search: fromSearch, fill }))
+      .json(await binders.create(userId, { name, language, set, search: searchOrigin, fill }))
   })
 
   // Binder por Pokémon/artista: cartas da busca que não estão no binder. `items` são as novas
   // (lançadas depois); `removed`, as que o usuário tirou, para poder trazer de volta.
   router.get('/:id/new-cards', async (req, res) => {
     const { id: userId } = currentUser(res)
-    const b = await binders.withTemplate(userId, req.params.id)
-    if (!b.search) {
-      throw new AppError(400, 'BINDER_HAS_NO_SEARCH', 'Esse binder não foi criado por uma busca.')
-    }
+    const b = await fromSearch(userId, req.params.id)
     const inBinder = new Set(b.template.map((c) => c.id))
     const excluded = new Set(b.excluded ?? [])
     const outside = (await searchCandidates(cards, b.language as Language, b.search)).filter(
@@ -100,10 +106,7 @@ export function createBindersRouter(deps: {
   router.post('/:id/cards', async (req, res) => {
     const { id: userId } = currentUser(res)
     const { cardIds } = AddCardsToBinderSchema.parse(req.body)
-    const b = await binders.withTemplate(userId, req.params.id)
-    if (!b.search) {
-      throw new AppError(400, 'BINDER_HAS_NO_SEARCH', 'Esse binder não foi criado por uma busca.')
-    }
+    const b = await fromSearch(userId, req.params.id)
     const wanted = new Set(cardIds)
     const found = await searchCandidates(cards, b.language as Language, b.search)
     const added = await binders.appendCards(

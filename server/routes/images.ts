@@ -29,7 +29,6 @@ export function createImagesRouter(fetchImpl: typeof fetch = fetch) {
       return
     }
     if (!upstream.ok) {
-      res.set('Cache-Control', 'no-store')
       throw new AppError(502, 'UPSTREAM_ERROR', 'Erro ao carregar a imagem.')
     }
 

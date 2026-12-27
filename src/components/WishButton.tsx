@@ -5,10 +5,8 @@ import { ENABLED_LANGUAGES, LANGUAGE_LABELS, type Language } from '../../shared/
 import type { CardDetail } from '../../shared/schemas'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import { useAddToWishlist, useCardWishes, useRemoveFromWishlist } from '@/hooks/useWishlist'
-
-const selectClass =
-  'h-9 rounded-md border border-input bg-background px-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 /**
  * "Quero esta carta": por padrão qualquer idioma e versão; dá para especificar os dois. Mostra os
@@ -45,11 +43,10 @@ export function WishButton({ card }: { card: CardDetail }) {
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        <Select
           value={language}
           onChange={(e) => setLanguage(e.target.value as Language | '')}
           aria-label="Idioma desejado"
-          className={selectClass}
         >
           <option value="">Qualquer idioma</option>
           {ENABLED_LANGUAGES.map((l) => (
@@ -57,12 +54,11 @@ export function WishButton({ card }: { card: CardDetail }) {
               {LANGUAGE_LABELS[l]}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           value={variant}
           onChange={(e) => setVariant(e.target.value)}
           aria-label="Versão desejada"
-          className={selectClass}
         >
           <option value="">Qualquer versão</option>
           {card.variants.map((v) => (
@@ -70,7 +66,7 @@ export function WishButton({ card }: { card: CardDetail }) {
               {variantLabel(v)}
             </option>
           ))}
-        </select>
+        </Select>
         <Button
           variant="outline"
           disabled={add.isPending}

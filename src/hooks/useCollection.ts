@@ -1,47 +1,45 @@
 import { useEffect } from 'react'
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { Condition, Variant } from '../../shared/copies'
 import type { Language } from '../../shared/languages'
 import type { CollectionResponse, UpdateCollectionItemInput } from '../../shared/schemas'
 import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
+import { toastError } from '@/lib/errors'
 import { useUiStore } from '@/store/ui'
-
-const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.')
 
 // O id do usuário faz parte da chave: trocar de conta nunca mostra a coleção da anterior.
 const collectionKey = (userId: string | undefined) => ['collection', userId] as const
 
-/**
- * Coleção do usuário logado, em todos os idiomas. Sem login a consulta fica desligada.
- * Cópias antigas sem tipo (de antes da Sprint 6) são completadas no servidor aos poucos.
- */
+/** Coleção do usuário logado, em todos os idiomas. Sem login a consulta fica desligada. */
 export function useCollection() {
   const { user } = useAuth()
-  const qc = useQueryClient()
-  const query = useQuery({
+  return useQuery({
     queryKey: collectionKey(user?.id),
     queryFn: () => api.getCollection(),
     enabled: Boolean(user),
   })
+}
 
-  const incomplete = query.data?.items.some((i) => i.types === null) ?? false
-  // Vários componentes usam a coleção ao mesmo tempo: só um completa por vez.
-  const completing = useIsMutating({ mutationKey: ['collection', 'complete'] }) > 0
-  const complete = useMutation({
-    mutationKey: ['collection', 'complete'],
+/**
+ * Completa no servidor, aos poucos, as cópias antigas sem tipo (de antes da Sprint 6). Usado uma
+ * vez só, no Layout. Para se der erro ou se nada avançar (TCGdex fora do ar): sem isso, o app
+ * repetiria a chamada sem parar. Tenta de novo quando a página for recarregada.
+ */
+export function useCompleteCollection() {
+  const qc = useQueryClient()
+  const incomplete = useCollection().data?.items.some((i) => i.types === null) ?? false
+  const { mutate, isPending, isError, data } = useMutation({
     mutationFn: api.completeCollection,
-    onSuccess: ({ updated, more }) => {
-      if (updated > 0 || more) void qc.invalidateQueries({ queryKey: collectionKey(user?.id) })
+    onSuccess: ({ updated }) => {
+      if (updated > 0) return qc.invalidateQueries({ queryKey: ['collection'] })
     },
   })
+  const stalled = isError || data?.updated === 0
   useEffect(() => {
-    // Uma chamada por vez; se der erro, tenta de novo na próxima vez que a coleção carregar.
-    if (incomplete && !completing && !complete.isError) complete.mutate()
-  }, [incomplete, completing, complete])
-
-  return query
+    if (incomplete && !isPending && !stalled) mutate()
+  }, [incomplete, isPending, stalled, mutate])
 }
 
 function useInvalidateCollection() {
@@ -77,7 +75,7 @@ export function useAddToCollection() {
           (item.wishlistRemoved ? ' Riscada da lista de desejos.' : ''),
       )
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }
@@ -112,7 +110,7 @@ export function useUpdateCollectionItem() {
     },
     onError: (e, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous)
-      toast.error(errorMessage(e))
+      toastError(e)
     },
     onSettled: invalidate,
   })
@@ -124,7 +122,7 @@ export function useRemoveCollectionItem() {
   return useMutation({
     mutationFn: ({ id }: { id: number; name: string }) => api.removeCollectionItem(id),
     onSuccess: (_data, { name }) => toast(`${name} removida da coleção.`),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }

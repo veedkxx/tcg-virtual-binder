@@ -193,7 +193,6 @@ export const BinderSlotSchema = z.object({
   position: z.number().int(),
   item: CollectionItemSchema,
 })
-export type BinderSlot = z.infer<typeof BinderSlotSchema>
 
 export const BinderDetailSchema = BinderSummarySchema.extend({
   slots: z.array(BinderSlotSchema),

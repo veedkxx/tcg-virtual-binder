@@ -6,9 +6,8 @@ import type { SetType } from '../../shared/setTypes'
 import type { AddToPocketInput, BinderDetail, CollectionItem } from '../../shared/schemas'
 import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
+import { toastError } from '@/lib/errors'
 import { useUiStore } from '@/store/ui'
-
-const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.')
 
 // Tudo começa com 'binders' para invalidar/limpar de uma vez (logout, mudança na coleção).
 const listKey = (userId: string | undefined) => ['binders', userId, 'list'] as const
@@ -70,7 +69,7 @@ export function useCreateBinder() {
           : 'Binder criado.',
       )
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }
@@ -80,7 +79,7 @@ export function useUpdateBinder(id: string) {
   const invalidate = useInvalidateBinders()
   return useMutation({
     mutationFn: (patch: UpdateBinderInput) => api.updateBinder(id, patch),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }
@@ -114,7 +113,7 @@ export function useBinderLayout(binderId: string) {
     },
     onError: (e, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(key, ctx.previous)
-      toast.error(errorMessage(e))
+      toastError(e)
     },
     onSettled: invalidate,
   })
@@ -128,7 +127,7 @@ export function useBinderLayout(binderId: string) {
           ? `Página em branco inserida (agora é a página ${page + 1}).`
           : `Página ${page + 1} removida.`,
       ),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 
@@ -136,7 +135,7 @@ export function useBinderLayout(binderId: string) {
     mutationFn: (by: OrganizeBy) => api.organizeBinder(binderId, by),
     onSuccess: ({ organized }) =>
       toast.success(`${organized} ${organized === 1 ? 'carta organizada' : 'cartas organizadas'}.`),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 
@@ -153,7 +152,7 @@ export function useDeleteBinder(id: string) {
       qc.removeQueries({ queryKey: detailKey(user?.id, id) })
       toast('Binder apagado. As cartas continuam na sua coleção.')
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }
@@ -169,7 +168,7 @@ export function useFillBinder(id: string) {
           : `${placed} ${placed === 1 ? 'carta colocada' : 'cartas colocadas'} no binder.`,
       )
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }
@@ -193,7 +192,7 @@ export function useSlotMutations(binderId: string) {
 
   const rollback = (e: unknown, _vars: unknown, ctx: { previous?: BinderDetail } | undefined) => {
     if (ctx?.previous) qc.setQueryData(key, ctx.previous)
-    toast.error(errorMessage(e))
+    toastError(e)
   }
 
   const put = useMutation({
@@ -221,7 +220,7 @@ export function useSlotMutations(binderId: string) {
         `${item.name} adicionada à coleção e ao binder.` +
           (item.wishlistRemoved ? ' Riscada da lista de desejos.' : ''),
       ),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 
@@ -266,7 +265,7 @@ export function useAddBinderCards(binderId: string) {
       toast.success(
         `${added} ${added === 1 ? 'carta acrescentada' : 'cartas acrescentadas'} no fim do binder.`,
       ),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }
@@ -278,7 +277,7 @@ export function useRemoveReserved(binderId: string) {
     mutationFn: ({ position }: { position: number; name: string }) =>
       api.removeReserved(binderId, position),
     onSuccess: (_r, { name }) => toast(`${name} saiu deste binder.`),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: invalidate,
   })
 }

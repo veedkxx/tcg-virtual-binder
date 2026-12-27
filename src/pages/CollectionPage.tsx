@@ -7,6 +7,7 @@ import { CopyBadges, LanguageBadge } from '@/components/CopyControls'
 import { QuantityStepper } from '@/components/QuantityStepper'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   useCollection,
@@ -96,11 +97,14 @@ export function CollectionPage() {
 
   if (all.length === 0) {
     return (
-      <div className="space-y-4 py-16 text-center">
-        <p className="text-sm text-muted-foreground">Sua coleção ainda está vazia.</p>
-        <Button asChild>
-          <Link to="/">Buscar cartas</Link>
-        </Button>
+      <div className="space-y-5">
+        <CollectionTabs />
+        <div className="space-y-4 py-16 text-center">
+          <p className="text-sm text-muted-foreground">Sua coleção ainda está vazia.</p>
+          <Button asChild>
+            <Link to="/">Buscar cartas</Link>
+          </Button>
+        </div>
       </div>
     )
   }
@@ -161,17 +165,17 @@ export function CollectionPage() {
           ))}
           <label className="grid gap-1 text-xs text-muted-foreground">
             Ordenar
-            <select
+            <Select
               value={filters.sort}
               onChange={(e) => setFilter('sort', e.target.value === 'recent' ? '' : e.target.value)}
-              className={selectClass}
+              className="w-full"
             >
               {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
                 <option key={k} value={k}>
                   {SORT_LABELS[k]}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         {activeCount > 0 && (
@@ -243,9 +247,6 @@ export function CollectionPage() {
   )
 }
 
-const selectClass =
-  'h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
 function FilterSelect(props: {
   label: string
   value: string
@@ -255,11 +256,11 @@ function FilterSelect(props: {
   return (
     <label className="grid gap-1 text-xs text-muted-foreground">
       {props.label}
-      <select
+      <Select
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         disabled={props.options.length === 0}
-        className={selectClass}
+        className="w-full"
       >
         <option value="">Todos</option>
         {props.options.map((o) => (
@@ -267,7 +268,7 @@ function FilterSelect(props: {
             {o.label} ({o.n})
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   )
 }

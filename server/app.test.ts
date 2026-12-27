@@ -370,6 +370,12 @@ describe('catálogo (público)', () => {
     expect((await new Client().get('/api/cards?q=pikachu&lang=xx')).status).toBe(400)
   })
 
+  it('erros do catálogo não vão para o cache', async () => {
+    const res = await new Client().get('/api/cards/missing')
+    expect(res.status).toBe(404)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+  })
+
   it('aceita inglês e devolve as variantes da carta', async () => {
     const res = await new Client().get('/api/cards/base1-25?lang=en')
     expect(res.status).toBe(200)
@@ -1131,8 +1137,9 @@ describe('idiomas misturados (Sprint 6)', () => {
     await db.update(collectionItems).set({ category: null, types: null })
     gone.add('base1-99')
     try {
+      // As duas saem da fila: uma com os tipos, a outra marcada como "sem tipos".
       const res = await a.client.post('/api/collection/complete')
-      expect(await json(res)).toEqual({ updated: 1, more: false })
+      expect(await json(res)).toEqual({ updated: 2, more: false })
     } finally {
       gone.delete('base1-99')
     }
@@ -1142,6 +1149,20 @@ describe('idiomas misturados (Sprint 6)', () => {
     expect(byId[missing.id]).toMatchObject({ types: [] })
     const listB = await json<{ items: ItemBody[] }>(await b.client.get('/api/collection'))
     expect(listB.items.find((i) => i.id === other.id)?.types).toBeNull()
+  })
+
+  it('completar conta como progresso a carta que sumiu do TCGdex', async () => {
+    const { client } = await loginAs({ sub: 'google-a', email: 'a@example.com' })
+    await client.post('/api/collection', { cardId: 'base1-25' })
+    await db.update(collectionItems).set({ types: null })
+    gone.add('base1-25')
+    try {
+      // `updated: 0` faria o app achar que nada mudou e continuar com a cópia incompleta.
+      const res = await client.post('/api/collection/complete')
+      expect(await json(res)).toEqual({ updated: 1, more: false })
+    } finally {
+      gone.delete('base1-25')
+    }
   })
 
   it('binder de coleção aceita a mesma carta em outro idioma', async () => {
@@ -1244,6 +1265,24 @@ describe('binders por Pokémon ou artista (Sprint 7)', () => {
       set: null,
     })
     expect((await detail(binder.id)).template?.map((c) => c.id)).toEqual(['base1-58', 'sv09-025'])
+  })
+
+  it('aceita uma busca com muitas cartas (até 2000 ids)', async () => {
+    const { client } = await loginAs({ sub: 'google-a', email: 'a@example.com' })
+    const cardIds = ['base1-58', ...Array.from({ length: 1999 }, (_, i) => `sv03.5-${i}`)]
+    const res = await client.post('/api/binders', {
+      name: 'Pikachus',
+      search: { field: 'name', query: 'Pikachu', sort: 'oldest', cardIds },
+    })
+    expect(res.status).toBe(201)
+    expect(await json(res)).toMatchObject({ templateSize: 1 })
+  })
+
+  it('corpo grande demais dá 413, não erro interno', async () => {
+    const { client } = await loginAs({ sub: 'google-a', email: 'a@example.com' })
+    const res = await client.post('/api/collection', { cardId: 'x'.repeat(20_000) })
+    expect(res.status).toBe(413)
+    expect(await json(res)).toMatchObject({ error: { code: 'BODY_TOO_LARGE' } })
   })
 
   it('rejeita seleção vazia de cartas e setId junto com busca', async () => {

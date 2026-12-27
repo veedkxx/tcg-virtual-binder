@@ -60,6 +60,7 @@ export function createCollectionRouter(deps: {
           // erros (TCGdex fora do ar) deixam para a próxima chamada.
           if (err instanceof AppError && err.status === 404) {
             await collection.setDetails(r.id, { category: null, types: [], illustrator: null })
+            updated++
           }
         }
       }),

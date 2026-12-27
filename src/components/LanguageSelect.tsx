@@ -2,7 +2,7 @@ import { Languages } from 'lucide-react'
 import { ENABLED_LANGUAGES, LANGUAGE_LABELS, type Language } from '../../shared/languages'
 import { useUiStore } from '@/store/ui'
 
-/** Idioma das cartas: vale para busca, coleção e binders. */
+/** Idioma das cartas: vale para a busca e para cópias e binders novos. */
 export function LanguageSelect() {
   const language = useUiStore((s) => s.language)
   const setLanguage = useUiStore((s) => s.setLanguage)

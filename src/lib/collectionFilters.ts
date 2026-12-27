@@ -9,6 +9,7 @@ import {
 } from '../../shared/copies'
 import { ENABLED_LANGUAGES, LANGUAGE_LABELS, type Language } from '../../shared/languages'
 import type { CollectionItem } from '../../shared/schemas'
+import { compareNumbers, normalizeText } from '../../shared/text'
 
 export type SortKey = 'recent' | 'name' | 'number' | 'set' | 'artist'
 
@@ -63,8 +64,6 @@ export function readFilters(params: URLSearchParams): CollectionFilters {
   }
 }
 
-const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-
 /** Tipo usado no filtro: o tipo do Pokémon ou, para Treinador/Energia, a categoria. */
 export function typesOf(item: CollectionItem): string[] {
   if (item.types && item.types.length > 0) return item.types
@@ -80,9 +79,9 @@ export function matches(item: CollectionItem, f: CollectionFilters) {
   if (f.condition && item.condition !== f.condition) return false
   if (f.artist && item.illustrator !== f.artist) return false
   if (f.q) {
-    const text = normalize([item.name, item.setName, item.localId, item.cardId].join(' '))
+    const text = normalizeText([item.name, item.setName, item.localId, item.cardId].join(' '))
     if (
-      !normalize(f.q.trim())
+      !normalizeText(f.q)
         .split(/\s+/)
         .every((word) => text.includes(word))
     )
@@ -90,10 +89,6 @@ export function matches(item: CollectionItem, f: CollectionFilters) {
   }
   return true
 }
-
-/** "025" < "100" < "TG01": números primeiro, em ordem numérica. */
-const byNumber = (a: string | null, b: string | null) =>
-  (a ?? '').localeCompare(b ?? '', 'pt', { numeric: true })
 
 export function sortItems(items: CollectionItem[], sort: SortKey) {
   const sorted = [...items]
@@ -113,7 +108,8 @@ export function sortItems(items: CollectionItem[], sort: SortKey) {
   if (sort === 'number') {
     sorted.sort(
       (a, b) =>
-        (a.setName ?? '').localeCompare(b.setName ?? '', 'pt') || byNumber(a.localId, b.localId),
+        (a.setName ?? '').localeCompare(b.setName ?? '', 'pt') ||
+        compareNumbers(a.localId, b.localId),
     )
   }
   // 'recent' mantém a ordem da API (atualizadas por último primeiro).

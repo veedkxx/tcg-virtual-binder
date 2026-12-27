@@ -181,5 +181,4 @@ export const wishlistItems = sqliteTable(
 
 export type UserRow = typeof users.$inferSelect
 export type CollectionItemRow = typeof collectionItems.$inferSelect
-export type NewCollectionItemRow = typeof collectionItems.$inferInsert
 export type BinderRow = typeof binders.$inferSelect

@@ -8,6 +8,7 @@ import {
   SET_TYPES,
   type SetType,
 } from '../../shared/setTypes'
+import { normalizeText } from '../../shared/text'
 import { SearchPicker } from '@/components/binder/SearchPicker'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,8 +31,6 @@ interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 export function CreateBinderDialog({ open, onOpenChange }: Props) {
   const navigate = useNavigate()
@@ -255,9 +254,9 @@ function SetPicker(props: { selected: SetSummary | null; onSelect: (s: SetSummar
   const [query, setQuery] = useState('')
 
   const filtered = useMemo(() => {
-    const q = normalize(query.trim())
+    const q = normalizeText(query)
     const items = sets.data?.items ?? []
-    return q ? items.filter((s) => normalize(s.name).includes(q) || s.id.includes(q)) : items
+    return q ? items.filter((s) => normalizeText(s.name).includes(q) || s.id.includes(q)) : items
   }, [sets.data, query])
 
   return (
