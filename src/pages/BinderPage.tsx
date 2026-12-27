@@ -48,11 +48,13 @@ import {
   useRemoveReserved,
   useSlotMutations,
 } from '@/hooks/useBinders'
+import { useAuth } from '@/hooks/useAuth'
 import { useCollection } from '@/hooks/useCollection'
 import { pageBackground } from '@/lib/binderColors'
 import { binderOrigin } from '@/lib/binderText'
 import { proxied } from '@/lib/images'
 import { cn } from '@/lib/utils'
+import { useUiStore } from '@/store/ui'
 
 const WIDE_QUERY = '(min-width: 768px)'
 
@@ -123,6 +125,13 @@ function BinderView({ binder, back }: { binder: BinderDetail; back: React.ReactN
   const removeReserved = useRemoveReserved(binder.id)
   const [newCardsOpen, setNewCardsOpen] = useState(false)
   const fill = useFillBinder(binder.id)
+
+  // Só chega aqui o binder que abriu de verdade: é o "último acessado" da página inicial.
+  const userId = useAuth().user?.id
+  const setLastBinder = useUiStore((s) => s.setLastBinder)
+  useEffect(() => {
+    if (userId) setLastBinder({ userId, binderId: binder.id })
+  }, [userId, binder.id, setLastBinder])
 
   const wide = useMediaQuery(WIDE_QUERY)
   const perView = wide ? 2 : 1

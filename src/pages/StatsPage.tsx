@@ -1,27 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CollectionTabs } from '@/components/CollectionTabs'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useSets } from '@/hooks/useBinders'
-import { useCollection } from '@/hooks/useCollection'
+import { useCollectionStats } from '@/hooks/useCollectionStats'
 import type { FILTER_KEYS } from '@/lib/collectionFilters'
-import { collectionStats, type StatRow } from '@/lib/collectionStats'
+import type { StatRow } from '@/lib/collectionStats'
 
 const TOP = 8
 const nf = new Intl.NumberFormat('pt-BR')
 
 export function StatsPage() {
-  const collection = useCollection()
-  const sets = useSets()
-  const stats = useMemo(
-    () =>
-      collectionStats(
-        collection.data?.items ?? [],
-        new Map(sets.data?.items.map((s) => [s.id, s.cardCount])),
-      ),
-    [collection.data, sets.data],
-  )
+  const { collection, stats } = useCollectionStats()
 
   return (
     <div className="space-y-5">
