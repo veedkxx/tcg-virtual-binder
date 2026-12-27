@@ -12,6 +12,7 @@ import { SearchPage } from '@/pages/SearchPage'
 const pages = {
   card: () => import('@/pages/CardPage').then((m) => ({ default: m.CardPage })),
   login: () => import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+  scan: () => import('@/pages/ScanPage').then((m) => ({ default: m.ScanPage })),
   collection: () => import('@/pages/CollectionPage').then((m) => ({ default: m.CollectionPage })),
   stats: () => import('@/pages/StatsPage').then((m) => ({ default: m.StatsPage })),
   wishlist: () => import('@/pages/WishlistPage').then((m) => ({ default: m.WishlistPage })),
@@ -20,6 +21,7 @@ const pages = {
 }
 const CardPage = lazy(pages.card)
 const LoginPage = lazy(pages.login)
+const ScanPage = lazy(pages.scan)
 const CollectionPage = lazy(pages.collection)
 const StatsPage = lazy(pages.stats)
 const WishlistPage = lazy(pages.wishlist)
@@ -59,6 +61,7 @@ export function App() {
           <Route element={<Layout />}>
             <Route index element={<SearchPage />} />
             <Route path="cards/:id" element={<CardPage />} />
+            <Route path="scan" element={<ScanPage />} />
             <Route path="login" element={<LoginPage />} />
             <Route element={<RequireAuth />}>
               <Route path="collection" element={<CollectionPage />} />

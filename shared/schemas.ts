@@ -79,6 +79,14 @@ export const SetDetailSchema = SetSummarySchema.extend({
 })
 export type SetDetail = z.infer<typeof SetDetailSchema>
 
+// ---------- Busca pelo número impresso (scanner) ----------
+
+export const NumberedCardSchema = CardSummarySchema.extend({
+  set: z.object({ id: z.string(), name: z.string(), symbolUrl: z.string().nullable() }),
+})
+export type NumberedCard = z.infer<typeof NumberedCardSchema>
+export const NumberedCardsResponseSchema = z.object({ items: z.array(NumberedCardSchema) })
+
 // ---------- Coleção ----------
 
 export const CollectionItemSchema = z.object({
@@ -236,6 +244,15 @@ export const OptionalLangQuerySchema = z.object({
 export const SearchQuerySchema = LangQuerySchema.extend({
   q: z.string().trim().min(2).max(60),
   page: z.coerce.number().int().min(1).max(500).default(1),
+})
+
+/** Número impresso na carta: com o total ("025/198") ou, nas promos, com a coleção. */
+export const CardNumberQuerySchema = LangQuerySchema.extend({
+  number: z.string().regex(/^[A-Z]{0,4}\d{1,3}$/i),
+  total: z.coerce.number().int().min(1).max(999).optional(),
+  setId: z.string().trim().min(1).max(40).optional(),
+}).refine((q) => q.total !== undefined || q.setId !== undefined, {
+  message: 'Informe total ou setId.',
 })
 
 export const AddToCollectionSchema = z.object({

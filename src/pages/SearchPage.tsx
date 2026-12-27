@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { Search } from 'lucide-react'
+import { ScanLine, Search } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { CardTile, CardTileSkeleton } from '@/components/CardTile'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -41,16 +42,23 @@ export function SearchPage() {
 
   return (
     <div className="space-y-6">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          autoFocus
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Buscar carta por nome (ex.: Pikachu)"
-          className="h-11 pl-9"
-          aria-label="Buscar carta por nome"
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            autoFocus
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar carta por nome (ex.: Pikachu)"
+            className="h-11 pl-9"
+            aria-label="Buscar carta por nome"
+          />
+        </div>
+        <Button asChild variant="outline" className="h-11">
+          <Link to="/scan" aria-label="Escanear carta">
+            <ScanLine /> <span className="hidden sm:inline">Escanear</span>
+          </Link>
+        </Button>
       </div>
 
       {!active ? (

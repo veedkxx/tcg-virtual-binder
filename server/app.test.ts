@@ -318,6 +318,45 @@ describe('/api/health', () => {
   })
 })
 
+describe('/api/cards/by-number', () => {
+  const byNumber = (query: string) => new Client().get(`/api/cards/by-number?${query}`)
+
+  it('acha a carta pelo número e pelo total oficial, com a coleção', async () => {
+    const res = await byNumber('number=5&total=10')
+    expect(res.status).toBe(200)
+    expect(await json(res)).toEqual({
+      items: [
+        {
+          id: 'sv09-005',
+          localId: '005',
+          name: 'Carta 005',
+          imageUrl: null,
+          set: { id: 'sv09', name: 'Amigos de Jornada', symbolUrl: null },
+        },
+      ],
+    })
+  })
+
+  it('acha secretas (acima do total) e pela coleção, sem total', async () => {
+    const secret = await json<{ items: { id: string }[] }>(await byNumber('number=011&total=10'))
+    expect(secret.items.map((c) => c.id)).toEqual(['sv09-011'])
+    const promo = await json<{ items: { id: string }[] }>(await byNumber('number=003&setId=sv09'))
+    expect(promo.items.map((c) => c.id)).toEqual(['sv09-003'])
+  })
+
+  it('volta vazio quando nada bate ou a coleção não abre no TCGdex', async () => {
+    expect(await json(await byNumber('number=099&total=10'))).toEqual({ items: [] })
+    expect(await json(await byNumber('number=1&total=77'))).toEqual({ items: [] })
+    // base1 está na lista, mas o provedor falso responde 404 para ela.
+    expect(await json(await byNumber('number=4&total=102'))).toEqual({ items: [] })
+  })
+
+  it('recusa número inválido e pedido sem total nem coleção', async () => {
+    expect((await byNumber('number=abc&total=10')).status).toBe(400)
+    expect((await byNumber('number=5')).status).toBe(400)
+  })
+})
+
 describe('/api/img', () => {
   const img = (src: string) => new Client().get(`/api/img?src=${encodeURIComponent(src)}`)
 

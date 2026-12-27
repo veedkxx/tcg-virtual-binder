@@ -1,17 +1,10 @@
-import { useState } from 'react'
-import { ArrowLeft, LogIn, Plus } from 'lucide-react'
+import { ArrowLeft, LogIn } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { compareCopies, DEFAULT_CONDITION, type Condition, type Variant } from '../../shared/copies'
-import type { Language } from '../../shared/languages'
-import type { CardDetail, CollectionItem } from '../../shared/schemas'
+import { compareCopies, type Variant } from '../../shared/copies'
+import type { CollectionItem } from '../../shared/schemas'
+import { AddCopyForm } from '@/components/AddCopyForm'
 import { CardImage } from '@/components/CardImage'
-import {
-  ConditionSelect,
-  CopyLanguageSelect,
-  LanguageBadge,
-  VariantPicker,
-  VariantSelect,
-} from '@/components/CopyControls'
+import { ConditionSelect, LanguageBadge, VariantSelect } from '@/components/CopyControls'
 import { QuantityStepper } from '@/components/QuantityStepper'
 import { WishButton } from '@/components/WishButton'
 import { Badge } from '@/components/ui/badge'
@@ -21,7 +14,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { loginUrl, useAuth } from '@/hooks/useAuth'
 import { useCard } from '@/hooks/useCards'
 import {
-  useAddToCollection,
   useCollection,
   useRemoveCollectionItem,
   useUpdateCollectionItem,
@@ -202,48 +194,5 @@ function CopyRow({ item, variants }: { item: CollectionItem; variants: Variant[]
         />
       </div>
     </li>
-  )
-}
-
-function AddCopyForm({
-  card,
-  title,
-  disabled,
-}: {
-  card: CardDetail
-  title?: string
-  disabled?: boolean
-}) {
-  const add = useAddToCollection()
-  const pendingQuantity = useUiStore((s) => s.pendingQuantity)
-  const setPendingQuantity = useUiStore((s) => s.setPendingQuantity)
-  const [variant, setVariant] = useState<Variant>(card.variants[0]!)
-  const [condition, setCondition] = useState<Condition>(DEFAULT_CONDITION)
-  // Dá para registrar a carta em outro idioma (mesmo id de carta nos idiomas europeus).
-  const [language, setLanguage] = useState<Language>(card.language)
-
-  return (
-    <div className="space-y-3">
-      {title && <p className="text-sm font-medium">{title}</p>}
-      {card.variants.length > 1 && (
-        <VariantPicker options={card.variants} value={variant} onChange={setVariant} />
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <CopyLanguageSelect value={language} onChange={setLanguage} />
-        <ConditionSelect value={condition} onChange={setCondition} />
-        <QuantityStepper value={pendingQuantity} onChange={setPendingQuantity} />
-        <Button
-          disabled={add.isPending || disabled}
-          onClick={() =>
-            add.mutate(
-              { cardId: card.id, quantity: pendingQuantity, variant, condition, language },
-              { onSuccess: () => setPendingQuantity(1) },
-            )
-          }
-        >
-          <Plus /> Adicionar à coleção
-        </Button>
-      </div>
-    </div>
   )
 }
