@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { BookOpen, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { BinderSummary } from '../../shared/schemas'
-import { SET_TYPE_LABELS } from '../../shared/setTypes'
 import { CreateBinderDialog } from '@/components/CreateBinderDialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useBinders } from '@/hooks/useBinders'
 import { CardImage } from '@/components/CardImage'
 import { BINDER_COLOR_CLASSES } from '@/lib/binderColors'
+import { binderOrigin } from '@/lib/binderText'
 import { proxied } from '@/lib/images'
 import { cn } from '@/lib/utils'
 
@@ -106,13 +106,7 @@ function BinderCover({ binder }: { binder: BinderSummary }) {
         <div className="min-w-0">
           <p className="truncate font-semibold">{binder.name}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {binder.set
-              ? binder.set.name
-              : binder.search
-                ? `${binder.search.field === 'name' ? 'Pokémon' : 'Artista'}: ${binder.search.query}`
-                : 'Binder livre'}
-            {binder.setType && ` · ${SET_TYPE_LABELS[binder.setType]}`}
-            {` · ${binder.language.toUpperCase()}`}
+            {binderOrigin(binder)} · {binder.language.toUpperCase()}
           </p>
         </div>
       </div>

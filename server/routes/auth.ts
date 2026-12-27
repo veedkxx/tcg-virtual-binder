@@ -94,7 +94,9 @@ export function createAuthRouter(deps: {
       profile = await google.exchange({ code, codeVerifier })
     } catch (err) {
       console.error('Falha no login com Google:', err)
-      return fail(err instanceof AppError && err.code === 'EMAIL_NOT_VERIFIED' ? 'unverified' : 'google')
+      return fail(
+        err instanceof AppError && err.code === 'EMAIL_NOT_VERIFIED' ? 'unverified' : 'google',
+      )
     }
 
     const user = await auth.upsertGoogleUser(profile)

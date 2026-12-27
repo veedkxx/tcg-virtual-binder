@@ -11,6 +11,7 @@ import {
   CollectionResponseSchema,
   CompleteCollectionResponseSchema,
   FillBinderResponseSchema,
+  ImportCollectionResponseSchema,
   IllustratorsResponseSchema,
   NewBinderCardsResponseSchema,
   SearchCandidatesResponseSchema,
@@ -23,6 +24,7 @@ import {
   WishlistItemSchema,
   WishlistResponseSchema,
   type BinderSearch,
+  type ImportCollectionInput,
   type UpdateCollectionItemInput,
   type CreateBinderInput,
 } from '../../shared/schemas'
@@ -82,6 +84,12 @@ export const api = {
 
   addToCollection: (input: AddToCollectionInput) =>
     request('/api/collection', CollectionItemSchema, { method: 'POST', body: input }),
+
+  importCollection: (input: ImportCollectionInput) =>
+    request('/api/collection/import', ImportCollectionResponseSchema, {
+      method: 'POST',
+      body: input,
+    }),
 
   updateCollectionItem: (id: number, patch: UpdateCollectionItemInput) =>
     request(`/api/collection/${id}`, CollectionItemSchema, { method: 'PATCH', body: patch }),

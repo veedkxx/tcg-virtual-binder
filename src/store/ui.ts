@@ -6,8 +6,8 @@ import { MAX_QUANTITY } from '../../shared/schemas'
 /**
  * Somente estado de UI. Dados do servidor (cartas, coleção) ficam no TanStack Query.
  *
- * Todos os hooks leem o idioma desta store e o incluem nas query keys, então trocar o idioma
- * troca busca, coleção e binders de uma vez.
+ * O idioma vale para a busca e para cópias e binders novos, e entra nas query keys do catálogo.
+ * Coleção e binders misturam idiomas e não dependem dele.
  */
 interface UiState {
   language: Language

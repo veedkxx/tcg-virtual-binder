@@ -37,7 +37,9 @@ const EnvSchema = z
       'Na Vercel o sistema de arquivos é efêmero: configure TURSO_DATABASE_URL (libsql://...) e TURSO_AUTH_TOKEN.',
     path: ['TURSO_DATABASE_URL'],
   })
-  .transform((e) => ({ ...e, APP_URL: resolveAppUrl(e.APP_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL),
+  .transform((e) => ({
+    ...e,
+    APP_URL: resolveAppUrl(e.APP_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL),
   }))
 
 export const env = EnvSchema.parse(process.env)

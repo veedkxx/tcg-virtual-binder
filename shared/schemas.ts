@@ -193,7 +193,6 @@ export const BinderSlotSchema = z.object({
   position: z.number().int(),
   item: CollectionItemSchema,
 })
-export type BinderSlot = z.infer<typeof BinderSlotSchema>
 
 export const BinderDetailSchema = BinderSummarySchema.extend({
   slots: z.array(BinderSlotSchema),
@@ -248,6 +247,27 @@ export const AddToCollectionSchema = z.object({
   quantity: QuantitySchema.default(1),
 })
 export type AddToCollectionInput = z.input<typeof AddToCollectionSchema>
+
+/** Cópias por requisição na importação (cada carta nova é conferida no TCGdex). */
+export const IMPORT_BATCH_SIZE = 25
+
+/** `set`: a cópia fica com a quantidade do arquivo; `add`: soma à que já existe. */
+export const IMPORT_MODES = ['set', 'add'] as const
+export type ImportMode = (typeof IMPORT_MODES)[number]
+
+export const ImportCollectionSchema = z.object({
+  mode: z.enum(IMPORT_MODES),
+  items: z.array(AddToCollectionSchema).min(1).max(IMPORT_BATCH_SIZE),
+})
+export type ImportCollectionInput = z.input<typeof ImportCollectionSchema>
+
+export const ImportCollectionResponseSchema = z.object({
+  /** Quantos itens do pedido entraram. */
+  imported: z.number().int(),
+  /** Os que não entraram, pela posição no pedido. */
+  failed: z.array(z.object({ index: z.number().int(), message: z.string() })),
+  wishlistRemoved: z.number().int(),
+})
 
 export const CollectionItemIdSchema = z.coerce.number().int().positive()
 

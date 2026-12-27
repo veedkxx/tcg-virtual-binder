@@ -45,7 +45,10 @@ export function QuantityStepper({ value, onChange, disabled, confirmRemove }: Pr
         >
           <Minus />
         </Button>
-        <span className="min-w-10 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+        <span
+          className="min-w-10 text-center text-sm font-semibold tabular-nums"
+          aria-live="polite"
+        >
           {value}
         </span>
         <Button

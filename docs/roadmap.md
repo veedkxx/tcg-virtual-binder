@@ -12,13 +12,12 @@
 | 6. Filtros e idiomas | Filtros na coleção e nos binders, binders com idiomas misturados, es/fr/de/it |
 | 7. Binders personalizados | Binder por Pokémon ou artista, remover cartas de binders, artista nos filtros, Grand Master Set |
 | 8. Organização e desejos | Mover/trocar cartas, páginas e organizar no binder livre, capa e cor, lista de desejos |
+| 9. Estatísticas e dados | Estatísticas da coleção, importar e exportar CSV |
 
 ## Próximas sprints
 
-### Sprint 9: estatísticas e dados
+### Em stand-by
 
-- Estatísticas da coleção.
-- Importar e exportar CSV.
 - Preços: **em stand-by** (sem fonte legítima em reais; EUR/USD não interessa por enquanto). Opção
   simples: botão "Ver na Liga Pokémon" na página da carta. Ver `docs/pesquisa-apis.md`.
 

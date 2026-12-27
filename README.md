@@ -12,14 +12,13 @@ SQLite via Turso (libSQL) + Drizzle ORM, dados de cartas do [TCGdex](https://tcg
 ```bash
 npm install
 cp .env.example .env        # dev usa um arquivo SQLite local (file:local.db)
-npm run db:generate         # gera a migration inicial em ./drizzle (commite a pasta)
-npm run db:migrate          # aplica no banco apontado por TURSO_DATABASE_URL
+npm run db:migrate          # aplica as migrations de ./drizzle no banco de TURSO_DATABASE_URL
 npm run dev                 # Express em :3001 + Vite em :5173 (proxy de /api)
 ```
 
 Outros scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`,
 `npm run smoke -- <url>` (confere um deploy: health, busca, carta, coleções e rotas protegidas).
-Os testes (`server/app.test.ts`) usam as migrations de `./drizzle`, então rode `db:generate` antes.
+Ao mudar `server/db/schema.ts`, rode `npm run db:generate` e commite a pasta `./drizzle` (os testes usam as migrations dela).
 
 ## Estrutura
 
@@ -41,6 +40,7 @@ drizzle/              migrations geradas pelo drizzle-kit
 | GET | `/api/collection?lang=` | cópias da coleção + totais (sem `lang`: todos os idiomas) |
 | POST | `/api/collection/complete` | completa categoria e tipos das cópias antigas (40 por vez) |
 | POST | `/api/collection` | `{ cardId, language?, variant?, condition?, quantity? }`; se a cópia já existe, **soma** a quantidade |
+| POST | `/api/collection/import` | `{ mode: "set" \| "add", items }` (até 25 por vez): `set` usa a quantidade enviada, `add` soma; devolve os itens que falharam |
 | PATCH | `/api/collection/:id` | `{ quantity?, variant?, condition? }`; se virar uma cópia que já existe, as duas se juntam |
 | DELETE | `/api/collection/:id` | remove a cópia |
 | GET | `/api/sets?lang=` | coleções do TCGdex (mais novas primeiro) |
@@ -68,7 +68,7 @@ Português, inglês, espanhol, francês, alemão e italiano. O seletor do cabeç
 para binders novos e fica salvo no navegador; coleção e binders misturam idiomas (com filtro por
 idioma). Cada cópia da coleção é `(carta, idioma, variante, condição)`.
 
-Para habilitar outro idioma do TCGdex (es, fr, de, it, ja…), adicione o código em `ENABLED_LANGUAGES` e
+Para habilitar outro idioma do TCGdex, adicione o código em `ENABLED_LANGUAGES` e
 o rótulo em `LANGUAGE_LABELS` (`shared/languages.ts`). Nenhuma migration é necessária.
 
 ## Deploy (Vercel + Turso)
@@ -82,13 +82,12 @@ turso db tokens create tcg-binder       # -> TURSO_AUTH_TOKEN
 ```
 
 1. Defina `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` nas variáveis de ambiente do projeto na Vercel.
-2. Aplique as migrations no Turso a partir da sua máquina, com as mesmas variáveis exportadas: `npm run db:migrate`.
-3. Faça o deploy. `vercel.json` já reescreve `/api/*` para `api/index.ts` e o resto para o SPA.
-4. Smoke test: `npm run smoke -- https://<seu-app>.vercel.app`; depois, logado, adicione uma carta e
+2. Faça o deploy. O build aplica as migrations pendentes no Turso antes de publicar; `vercel.json` já reescreve `/api/*` para `api/index.ts` e o resto para o SPA.
+3. Smoke test: `npm run smoke -- https://<seu-app>.vercel.app`; depois, logado, adicione uma carta e
    coloque num binder para conferir a escrita.
 
 Se `TURSO_DATABASE_URL` for `file:...` dentro da Vercel, o servidor falha de propósito ao iniciar.
 
 ## Ainda fora do escopo
 
-Scanner (barcode/QR e imagem), arrastar cartas entre bolsos. Roadmap em `docs/`.
+Scanner e perfis públicos. Roadmap em [docs/roadmap.md](docs/roadmap.md).

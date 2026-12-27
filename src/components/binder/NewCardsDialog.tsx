@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
-import type { SearchCandidate } from '../../../shared/schemas'
-import { CardImage } from '@/components/CardImage'
+import { ChevronDown } from 'lucide-react'
+import { SelectableCardGrid } from '@/components/binder/SelectableCardGrid'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -39,13 +38,6 @@ export function NewCardsDialog({ binderId, open, onOpenChange }: Props) {
     // Só quando a lista de novas muda.
   }, [key])
 
-  const toggle = (id: string) => {
-    const next = new Set(selected)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setSelected(next)
-  }
-
   return (
     <Dialog
       open={open}
@@ -77,7 +69,7 @@ export function NewCardsDialog({ binderId, open, onOpenChange }: Props) {
                 Nenhuma carta nova desde que o binder foi criado.
               </p>
             ) : (
-              <CardGrid items={fresh} selected={selected} onToggle={toggle} />
+              <SelectableCardGrid items={fresh} selected={selected} onChange={setSelected} />
             )}
 
             {removed.length > 0 && (
@@ -93,7 +85,9 @@ export function NewCardsDialog({ binderId, open, onOpenChange }: Props) {
                   />
                   Removidas por você ({removed.length})
                 </button>
-                {showRemoved && <CardGrid items={removed} selected={selected} onToggle={toggle} />}
+                {showRemoved && (
+                  <SelectableCardGrid items={removed} selected={selected} onChange={setSelected} />
+                )}
               </div>
             )}
           </div>
@@ -112,46 +106,5 @@ export function NewCardsDialog({ binderId, open, onOpenChange }: Props) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function CardGrid(props: {
-  items: SearchCandidate[]
-  selected: Set<string>
-  onToggle: (id: string) => void
-}) {
-  return (
-    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-      {props.items.map((c) => {
-        const on = props.selected.has(c.id)
-        return (
-          <button
-            key={c.id}
-            type="button"
-            onClick={() => props.onToggle(c.id)}
-            aria-pressed={on}
-            title={`${c.name} · ${c.id}`}
-            className="relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <CardImage
-              src={c.imageUrl}
-              alt={c.name}
-              className={cn('transition-opacity', !on && 'opacity-30 grayscale')}
-            />
-            <span
-              className={cn(
-                'absolute right-1 top-1 flex size-5 items-center justify-center rounded border bg-background/90 shadow',
-                on && 'border-primary bg-primary text-primary-foreground',
-              )}
-            >
-              {on && <Check className="size-3.5" />}
-            </span>
-            <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-              {c.name}
-            </span>
-          </button>
-        )
-      })}
-    </div>
   )
 }

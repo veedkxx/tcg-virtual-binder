@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { compareCopies, type Variant } from '../../../shared/copies'
 import type { CollectionItem } from '../../../shared/schemas'
+import { normalizeText } from '../../../shared/text'
 import { CardImage } from '@/components/CardImage'
 import { CopyBadges, LanguageBadge } from '@/components/CopyControls'
 import { Badge } from '@/components/ui/badge'
@@ -29,15 +30,13 @@ interface Props {
   onlyVariant?: Variant
 }
 
-const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-
 /** Escolhe uma cópia da coleção para um bolso. */
 export function SlotPicker({ open, onOpenChange, label, onPick, onlyCardId, onlyVariant }: Props) {
   const collection = useCollection()
   const [query, setQuery] = useState('')
 
   const items = useMemo(() => {
-    const q = normalize(query.trim())
+    const q = normalizeText(query)
     const all = (collection.data?.items ?? []).filter(
       (i) =>
         (!onlyCardId || i.cardId === onlyCardId) && (!onlyVariant || i.variant === onlyVariant),
@@ -45,7 +44,7 @@ export function SlotPicker({ open, onOpenChange, label, onPick, onlyCardId, only
     if (onlyCardId) all.sort(compareCopies)
     if (!q) return all
     return all.filter((i) =>
-      normalize([i.name, i.setName, i.localId, i.cardId].filter(Boolean).join(' ')).includes(q),
+      normalizeText([i.name, i.setName, i.localId, i.cardId].filter(Boolean).join(' ')).includes(q),
     )
   }, [collection.data, query, onlyCardId, onlyVariant])
 

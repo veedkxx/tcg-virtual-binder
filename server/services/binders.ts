@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, count, desc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, lte, sql } from 'drizzle-orm'
 import { compareCopies, variantLabel } from '../../shared/copies.js'
 import type { Language } from '../../shared/languages.js'
 import type {
@@ -12,6 +12,7 @@ import type {
 import type { BinderColor, OrganizeBy } from '../../shared/binderStyle.js'
 import { POCKETS_PER_PAGE } from '../../shared/schemas.js'
 import type { SetType } from '../../shared/setTypes.js'
+import { compareNumbers } from '../../shared/text.js'
 import type { Db } from '../db/client.js'
 import {
   binderSlots,
@@ -26,8 +27,6 @@ import { binderCountSql, toItem } from './collection.js'
 /** Deslocamento temporário ao renumerar bolsos (acima de qualquer posição válida). */
 const SHIFT = 1_000_000
 
-const byNumber = (a: string | null, b: string | null) =>
-  (a ?? '').localeCompare(b ?? '', 'pt', { numeric: true })
 const text = (a: string | null | undefined, b: string | null | undefined) =>
   // Sem valor vai para o fim.
   Number(!a) - Number(!b) || (a ?? '').localeCompare(b ?? '', 'pt')
@@ -35,9 +34,9 @@ const text = (a: string | null | undefined, b: string | null | undefined) =>
 function organizeCompare(by: OrganizeBy, a: CollectionItemRow, b: CollectionItemRow) {
   switch (by) {
     case 'number':
-      return text(a.setName, b.setName) || byNumber(a.localId, b.localId)
+      return text(a.setName, b.setName) || compareNumbers(a.localId, b.localId)
     case 'name':
-      return text(a.name, b.name) || byNumber(a.localId, b.localId)
+      return text(a.name, b.name) || compareNumbers(a.localId, b.localId)
     case 'type':
       return text(a.types?.[0] ?? a.category, b.types?.[0] ?? b.category) || text(a.name, b.name)
     case 'artist':
@@ -48,8 +47,17 @@ function organizeCompare(by: OrganizeBy, a: CollectionItemRow, b: CollectionItem
 }
 
 const notFound = () => new AppError(404, 'BINDER_NOT_FOUND', 'Binder não encontrado.')
+const positionOutOfSet = () =>
+  new AppError(400, 'POSITION_OUT_OF_SET', 'Esse bolso não existe neste binder.')
 
-function toSummary(b: BinderRow, filled: number): BinderSummary {
+/** Colunas do resumo: tudo menos o molde e as removidas, que podem ter centenas de cartas. */
+const { template: _template, excluded: _excluded, ...summaryColumns } = getTableColumns(binders)
+
+function toSummary(
+  b: Omit<BinderRow, 'template' | 'excluded'>,
+  filled: number,
+  templateSize: number | null,
+): BinderSummary {
   return {
     id: b.id,
     name: b.name,
@@ -60,7 +68,7 @@ function toSummary(b: BinderRow, filled: number): BinderSummary {
     color: b.color ?? null,
     coverImageUrl: b.coverImageUrl ?? null,
     filled,
-    templateSize: b.template?.length ?? null,
+    templateSize,
     createdAt: b.createdAt,
     updatedAt: b.updatedAt,
   }
@@ -161,7 +169,11 @@ export function createBindersService(db: Db) {
     /** Sem idioma, todos os binders. */
     async list(userId: string, language?: Language) {
       const rows = await db
-        .select({ binder: binders, filled: count(binderSlots.position) })
+        .select({
+          binder: summaryColumns,
+          filled: count(binderSlots.position),
+          templateSize: sql<number | null>`json_array_length(${binders.template})`,
+        })
         .from(binders)
         .leftJoin(binderSlots, eq(binderSlots.binderId, binders.id))
         .where(
@@ -169,7 +181,7 @@ export function createBindersService(db: Db) {
         )
         .groupBy(binders.id)
         .orderBy(desc(binders.updatedAt), desc(binders.createdAt))
-      return rows.map((r) => toSummary(r.binder, r.filled))
+      return rows.map((r) => toSummary(r.binder, r.filled, r.templateSize))
     },
 
     /** `set` e `template` vêm juntos (binder de coleção) ou nenhum dos dois (binder em branco). */
@@ -203,7 +215,7 @@ export function createBindersService(db: Db) {
         .returning()
 
       const filled = template && input.fill ? await fillFromCollection(b!) : 0
-      return toSummary(b!, filled)
+      return toSummary(b!, filled, template?.length ?? null)
     },
 
     async get(userId: string, binderId: string): Promise<BinderDetail> {
@@ -220,7 +232,7 @@ export function createBindersService(db: Db) {
         .orderBy(asc(binderSlots.position))
 
       return {
-        ...toSummary(b, rows.length),
+        ...toSummary(b, rows.length, b.template?.length ?? null),
         slots: rows.map((r) => ({
           position: r.position,
           item: toItem(r.item, r.binderCount),
@@ -309,15 +321,13 @@ export function createBindersService(db: Db) {
       await db.transaction(async (tx) => {
         await tx.delete(binderSlots).where(eq(binderSlots.binderId, b.id))
         if (sorted.length > 0) {
-          await tx
-            .insert(binderSlots)
-            .values(
-              sorted.map((r, position) => ({
-                binderId: b.id,
-                position,
-                collectionItemId: r.item.id,
-              })),
-            )
+          await tx.insert(binderSlots).values(
+            sorted.map((r, position) => ({
+              binderId: b.id,
+              position,
+              collectionItemId: r.item.id,
+            })),
+          )
         }
         await tx
           .update(binders)
@@ -332,7 +342,6 @@ export function createBindersService(db: Db) {
       await db.delete(binders).where(eq(binders.id, binderId))
     },
 
-    /** A carta que o molde reserva para o bolso (só em binder de coleção). */
     /** O binder com molde (coleção ou busca), para quem precisa das cartas e da busca de origem. */
     async withTemplate(userId: string, binderId: string) {
       const b = await owned(userId, binderId)
@@ -349,9 +358,7 @@ export function createBindersService(db: Db) {
     async removeReserved(userId: string, binderId: string, position: number) {
       const b = await this.withTemplate(userId, binderId)
       const removed = b.template[position]
-      if (!removed) {
-        throw new AppError(400, 'POSITION_OUT_OF_SET', 'Esse bolso não existe neste binder.')
-      }
+      if (!removed) throw positionOutOfSet()
       const template = b.template.filter((_, i) => i !== position)
       const excluded = [...new Set([...(b.excluded ?? []), removed.id])]
 
@@ -394,14 +401,11 @@ export function createBindersService(db: Db) {
       return added.length
     },
 
+    /** A carta que o molde reserva para o bolso (só em binder com molde). */
     async reservedCard(userId: string, binderId: string, position: number) {
-      const b = await owned(userId, binderId)
-      if (!b.template) {
-        throw new AppError(400, 'BINDER_HAS_NO_SET', 'Esse binder não tem cartas reservadas.')
-      }
+      const b = await this.withTemplate(userId, binderId)
       const card = b.template[position]
-      if (!card)
-        throw new AppError(400, 'POSITION_OUT_OF_SET', 'Esse bolso não existe neste binder.')
+      if (!card) throw positionOutOfSet()
       return { language: b.language as Language, card }
     },
 
@@ -416,9 +420,7 @@ export function createBindersService(db: Db) {
 
       if (b.template) {
         const reserved = b.template[position]
-        if (!reserved) {
-          throw new AppError(400, 'POSITION_OUT_OF_SET', 'Esse bolso não existe neste binder.')
-        }
+        if (!reserved) throw positionOutOfSet()
         if (reserved.id !== item.cardId) {
           throw new AppError(
             400,

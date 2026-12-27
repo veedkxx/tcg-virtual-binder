@@ -33,6 +33,8 @@ export function createApp(deps: {
   const secure = deps.appUrl.startsWith('https://')
   const auth = createAuthService(deps.db)
   const session = createSessionMiddleware(auth, secure)
+  const collection = createCollectionService(deps.db)
+  const wishlist = createWishlistService(deps.db)
 
   const app = express()
   app.disable('x-powered-by')
@@ -81,6 +83,8 @@ export function createApp(deps: {
   })
 
   app.use('/api', createSameOrigin(deps.appUrl))
+  // Binder por busca manda até 2000 ids de cartas; o resto da API usa corpos pequenos.
+  app.use('/api/binders', express.json({ limit: '256kb' }))
   app.use(express.json({ limit: '10kb' }))
 
   // Catálogo é público; autenticação e coleção passam pelo middleware de sessão.
@@ -93,17 +97,13 @@ export function createApp(deps: {
     '/api/collection',
     session,
     requireAuth,
-    createCollectionRouter({
-      collection: createCollectionService(deps.db),
-      wishlist: createWishlistService(deps.db),
-      cards: deps.cards,
-    }),
+    createCollectionRouter({ collection, wishlist, cards: deps.cards }),
   )
   app.use(
     '/api/wishlist',
     session,
     requireAuth,
-    createWishlistRouter({ wishlist: createWishlistService(deps.db), cards: deps.cards }),
+    createWishlistRouter({ wishlist, cards: deps.cards }),
   )
   app.use(
     '/api/binders',
@@ -111,8 +111,8 @@ export function createApp(deps: {
     requireAuth,
     createBindersRouter({
       binders: createBindersService(deps.db),
-      collection: createCollectionService(deps.db),
-      wishlist: createWishlistService(deps.db),
+      collection,
+      wishlist,
       cards: deps.cards,
     }),
   )

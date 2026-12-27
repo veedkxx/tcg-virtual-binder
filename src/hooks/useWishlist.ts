@@ -3,8 +3,7 @@ import { toast } from 'sonner'
 import type { AddToWishlistInput, WishlistItem } from '../../shared/schemas'
 import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
-
-const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.')
+import { toastError } from '@/lib/errors'
 
 const wishlistKey = (userId: string | undefined) => ['wishlist', userId] as const
 
@@ -29,7 +28,7 @@ export function useAddToWishlist() {
   return useMutation({
     mutationFn: (input: AddToWishlistInput) => api.addToWishlist(input),
     onSuccess: (w) => toast.success(`${w.name} está na sua lista de desejos.`),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: () => qc.invalidateQueries({ queryKey: ['wishlist'] }),
   })
 }
@@ -39,7 +38,7 @@ export function useRemoveFromWishlist() {
   return useMutation({
     mutationFn: ({ id }: { id: number; name: string }) => api.removeFromWishlist(id),
     onSuccess: (_r, { name }) => toast(`${name} saiu da lista de desejos.`),
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: toastError,
     onSettled: () => qc.invalidateQueries({ queryKey: ['wishlist'] }),
   })
 }

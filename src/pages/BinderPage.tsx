@@ -14,7 +14,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { compareCopies, type Variant } from '../../shared/copies'
 import type { Language } from '../../shared/languages'
 import { ORGANIZE_BY, ORGANIZE_LABELS, type OrganizeBy } from '../../shared/binderStyle'
-import { SET_TYPE_LABELS } from '../../shared/setTypes'
 import { POCKETS_PER_PAGE, type BinderDetail, type CollectionItem } from '../../shared/schemas'
 import { CustomizeBinderButton } from '@/components/binder/CustomizeBinderDialog'
 import { NewCardsDialog } from '@/components/binder/NewCardsDialog'
@@ -51,6 +50,7 @@ import {
 } from '@/hooks/useBinders'
 import { useCollection } from '@/hooks/useCollection'
 import { pageBackground } from '@/lib/binderColors'
+import { binderOrigin } from '@/lib/binderText'
 import { proxied } from '@/lib/images'
 import { cn } from '@/lib/utils'
 
@@ -66,6 +66,9 @@ function useMediaQuery(query: string) {
     () => window.matchMedia(query).matches,
   )
 }
+
+/** Tipo próprio no arrastar: arquivo, texto ou imagem de fora não pode mover uma carta. */
+const DRAG_TYPE = 'application/x-tcg-binder-pocket'
 
 const pocketLabel = (position: number) =>
   `Página ${Math.floor(position / POCKETS_PER_PAGE) + 1}, bolso ${(position % POCKETS_PER_PAGE) + 1}`
@@ -293,12 +296,7 @@ function BinderView({ binder, back }: { binder: BinderDetail; back: React.ReactN
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-bold">{binder.name}</h1>
             <p className="text-sm text-muted-foreground">
-              {binder.set
-                ? binder.set.name
-                : binder.search
-                  ? `${binder.search.field === 'name' ? 'Pokémon' : 'Artista'}: ${binder.search.query}`
-                  : 'Binder livre'}
-              {binder.setType && ` · ${SET_TYPE_LABELS[binder.setType]}`} ·{' '}
+              {binderOrigin(binder)} ·{' '}
               {total
                 ? `${binder.filled}/${total} cartas (${pct}%)`
                 : `${binder.filled} ${binder.filled === 1 ? 'carta' : 'cartas'}`}
@@ -421,11 +419,11 @@ function BinderView({ binder, back }: { binder: BinderDetail; back: React.ReactN
                         // Arrastar e soltar (desktop) só no binder livre.
                         draggable={blank && state.kind === 'filled'}
                         onDragStart={(e) => {
-                          e.dataTransfer.setData('text/plain', String(position))
+                          e.dataTransfer.setData(DRAG_TYPE, String(position))
                           e.dataTransfer.effectAllowed = 'move'
                         }}
                         onDragOver={(e) => {
-                          if (!blank) return
+                          if (!blank || !e.dataTransfer.types.includes(DRAG_TYPE)) return
                           e.preventDefault()
                           setDragOver(position)
                         }}
@@ -433,8 +431,8 @@ function BinderView({ binder, back }: { binder: BinderDetail; back: React.ReactN
                         onDrop={(e) => {
                           e.preventDefault()
                           setDragOver(null)
-                          const from = Number(e.dataTransfer.getData('text/plain'))
-                          if (blank && Number.isInteger(from)) moveTo(from, position)
+                          const from = e.dataTransfer.getData(DRAG_TYPE)
+                          if (blank && from) moveTo(Number(from), position)
                         }}
                         className={cn(
                           'rounded-lg transition-shadow',

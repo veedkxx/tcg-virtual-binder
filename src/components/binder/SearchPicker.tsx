@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Check, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import type { BinderSearch, SearchField, SearchSort } from '../../../shared/schemas'
-import { CardImage } from '@/components/CardImage'
+import { SelectableCardGrid } from '@/components/binder/SelectableCardGrid'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useIllustrators, useSearchCandidates } from '@/hooks/useBinders'
 import { cn } from '@/lib/utils'
@@ -50,12 +51,6 @@ export function SearchPicker({ search, onSearch, selected, onSelectedChange }: P
   }
 
   const items = candidates.data?.items ?? []
-  const toggle = (id: string) => {
-    const next = new Set(selected)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    onSelectedChange(next)
-  }
 
   return (
     <div className="grid gap-3">
@@ -116,21 +111,20 @@ export function SearchPicker({ search, onSearch, selected, onSelectedChange }: P
 
       <label className="grid gap-1 text-xs text-muted-foreground">
         Ordem das cartas no binder
-        <select
+        <Select
           value={sort}
           onChange={(e) => {
             const next = e.target.value as SearchSort
             setSort(next)
             if (search) run({ sort: next })
           }}
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {(Object.keys(SORT_LABELS) as SearchSort[]).map((s) => (
             <option key={s} value={s}>
               {SORT_LABELS[s]}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
 
       {search && (
@@ -182,38 +176,12 @@ export function SearchPicker({ search, onSearch, selected, onSelectedChange }: P
                   Desmarcar todas
                 </Button>
               </div>
-              <div className="grid max-h-72 grid-cols-4 gap-2 overflow-y-auto rounded-lg border p-2 sm:grid-cols-6">
-                {items.map((c) => {
-                  const on = selected.has(c.id)
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => toggle(c.id)}
-                      aria-pressed={on}
-                      title={`${c.name} · ${c.id}`}
-                      className="group relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <CardImage
-                        src={c.imageUrl}
-                        alt={c.name}
-                        className={cn('transition-opacity', !on && 'opacity-30 grayscale')}
-                      />
-                      <span
-                        className={cn(
-                          'absolute right-1 top-1 flex size-5 items-center justify-center rounded border bg-background/90 shadow',
-                          on && 'border-primary bg-primary text-primary-foreground',
-                        )}
-                      >
-                        {on && <Check className="size-3.5" />}
-                      </span>
-                      <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-                        {c.name}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+              <SelectableCardGrid
+                items={items}
+                selected={selected}
+                onChange={onSelectedChange}
+                className="max-h-72 overflow-y-auto rounded-lg border p-2"
+              />
             </>
           )}
         </div>
