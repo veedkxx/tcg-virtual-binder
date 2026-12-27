@@ -40,6 +40,7 @@ drizzle/              migrations geradas pelo drizzle-kit
 | GET | `/api/collection?lang=` | cópias da coleção + totais (sem `lang`: todos os idiomas) |
 | POST | `/api/collection/complete` | completa categoria e tipos das cópias antigas (40 por vez) |
 | POST | `/api/collection` | `{ cardId, language?, variant?, condition?, quantity? }`; se a cópia já existe, **soma** a quantidade |
+| POST | `/api/collection/import` | `{ mode: "set" \| "add", items }` (até 25 por vez): `set` usa a quantidade enviada, `add` soma; devolve os itens que falharam |
 | PATCH | `/api/collection/:id` | `{ quantity?, variant?, condition? }`; se virar uma cópia que já existe, as duas se juntam |
 | DELETE | `/api/collection/:id` | remove a cópia |
 | GET | `/api/sets?lang=` | coleções do TCGdex (mais novas primeiro) |

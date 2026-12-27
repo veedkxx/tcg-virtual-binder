@@ -1,11 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import type { CsvCopy, CsvProblem } from '../../shared/collectionCsv'
 import type { Condition, Variant } from '../../shared/copies'
 import type { Language } from '../../shared/languages'
-import type { CollectionResponse, UpdateCollectionItemInput } from '../../shared/schemas'
+import {
+  IMPORT_BATCH_SIZE,
+  type CollectionResponse,
+  type ImportMode,
+  type UpdateCollectionItemInput,
+} from '../../shared/schemas'
 import { useAuth } from '@/hooks/useAuth'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { toastError } from '@/lib/errors'
 import { useUiStore } from '@/store/ui'
 
@@ -125,4 +131,47 @@ export function useRemoveCollectionItem() {
     onError: toastError,
     onSettled: invalidate,
   })
+}
+
+export interface ImportResult {
+  imported: number
+  wishlistRemoved: number
+  /** Cópias que não entraram, com o motivo, para tentar de novo. */
+  failed: { copy: CsvCopy; problem: CsvProblem }[]
+}
+
+/** Importa as cópias em lotes; `done` é quantas já foram enviadas. */
+export function useImportCollection() {
+  const invalidate = useInvalidateCollection()
+  const [done, setDone] = useState(0)
+  const mutation = useMutation({
+    mutationFn: async ({ copies, mode }: { copies: CsvCopy[]; mode: ImportMode }) => {
+      setDone(0)
+      const result: ImportResult = { imported: 0, wishlistRemoved: 0, failed: [] }
+      const fail = (copy: CsvCopy, message: string) =>
+        result.failed.push({ copy, problem: { line: copy.line, message } })
+
+      for (let i = 0; i < copies.length; i += IMPORT_BATCH_SIZE) {
+        const batch = copies.slice(i, i + IMPORT_BATCH_SIZE)
+        try {
+          const res = await api.importCollection({
+            mode,
+            items: batch.map(({ line: _line, ...copy }) => copy),
+          })
+          result.imported += res.imported
+          result.wishlistRemoved += res.wishlistRemoved
+          for (const f of res.failed) fail(batch[f.index]!, f.message)
+        } catch (e) {
+          // Sem conexão ou sessão vencida: os próximos lotes falhariam igual.
+          const message = e instanceof ApiError ? e.message : 'Falha de conexão.'
+          copies.slice(i).forEach((copy) => fail(copy, message))
+          break
+        }
+        setDone(i + batch.length)
+      }
+      return result
+    },
+    onSettled: invalidate,
+  })
+  return { ...mutation, done }
 }

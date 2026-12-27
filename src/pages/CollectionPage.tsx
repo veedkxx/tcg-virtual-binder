@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { Download, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CardImage } from '@/components/CardImage'
 import { CollectionTabs } from '@/components/CollectionTabs'
 import { CopyBadges, LanguageBadge } from '@/components/CopyControls'
+import { ImportCollectionButton } from '@/components/ImportCollectionDialog'
 import { QuantityStepper } from '@/components/QuantityStepper'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +24,7 @@ import {
   sortItems,
   type SortKey,
 } from '@/lib/collectionFilters'
+import { downloadCollection } from '@/lib/csvFile'
 import { cn } from '@/lib/utils'
 
 const FILTER_LABELS: Record<(typeof FILTER_KEYS)[number], string> = {
@@ -101,9 +103,12 @@ export function CollectionPage() {
         <CollectionTabs />
         <div className="space-y-4 py-16 text-center">
           <p className="text-sm text-muted-foreground">Sua coleção ainda está vazia.</p>
-          <Button asChild>
-            <Link to="/">Buscar cartas</Link>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button asChild>
+              <Link to="/">Buscar cartas</Link>
+            </Button>
+            <ImportCollectionButton />
+          </div>
         </div>
       </div>
     )
@@ -114,12 +119,20 @@ export function CollectionPage() {
   return (
     <div className="space-y-5">
       <CollectionTabs />
-      <div>
-        <h1 className="text-2xl font-bold">Minha coleção</h1>
-        <p className="text-sm text-muted-foreground">
-          {totals.totalCards} {totals.totalCards === 1 ? 'carta' : 'cartas'} · {totals.uniqueCards}{' '}
-          {totals.uniqueCards === 1 ? 'diferente' : 'diferentes'}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Minha coleção</h1>
+          <p className="text-sm text-muted-foreground">
+            {totals.totalCards} {totals.totalCards === 1 ? 'carta' : 'cartas'} ·{' '}
+            {totals.uniqueCards} {totals.uniqueCards === 1 ? 'diferente' : 'diferentes'}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <ImportCollectionButton />
+          <Button variant="outline" size="sm" onClick={() => downloadCollection(all)}>
+            <Download /> Exportar CSV
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-3 rounded-xl border p-3">

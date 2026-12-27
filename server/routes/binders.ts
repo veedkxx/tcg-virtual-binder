@@ -197,11 +197,9 @@ export function createBindersRouter(deps: {
       input.quantity,
     )
     await binders.putSlot(userId, req.params.id, position, item.id)
-    const wishlistRemoved = await wishlist.fulfill(userId, {
-      cardId: item.cardId,
-      language: item.language,
-      variant: item.variant,
-    })
+    const wishlistRemoved = await wishlist.fulfill(userId, [
+      { cardId: item.cardId, language: item.language, variant: item.variant },
+    ])
     res.status(201).json({ ...(await collection.item(userId, item.id)), wishlistRemoved })
   })
 

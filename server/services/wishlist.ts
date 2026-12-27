@@ -74,18 +74,28 @@ export function createWishlistService(db: Db) {
     },
 
     /**
-     * Risca da lista os desejos que uma cópia nova atende: a mesma carta, com idioma e versão
+     * Risca da lista os desejos que as cópias novas atendem: a mesma carta, com idioma e versão
      * iguais aos da cópia ou em aberto ("qualquer"). Devolve quantos saíram.
      */
-    async fulfill(userId: string, copy: { cardId: string; language: Language; variant: Variant }) {
+    async fulfill(
+      userId: string,
+      copies: { cardId: string; language: Language; variant: Variant }[],
+    ) {
+      if (copies.length === 0) return 0
       const rows = await db
         .delete(wishlistItems)
         .where(
           and(
             eq(wishlistItems.userId, userId),
-            eq(wishlistItems.cardId, copy.cardId),
-            inArray(wishlistItems.language, ['', copy.language]),
-            or(eq(wishlistItems.variant, ''), eq(wishlistItems.variant, copy.variant)),
+            or(
+              ...copies.map((c) =>
+                and(
+                  eq(wishlistItems.cardId, c.cardId),
+                  inArray(wishlistItems.language, ['', c.language]),
+                  inArray(wishlistItems.variant, ['', c.variant]),
+                ),
+              ),
+            ),
           ),
         )
         .returning({ id: wishlistItems.id })

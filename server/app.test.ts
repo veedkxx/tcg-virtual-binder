@@ -1542,3 +1542,89 @@ describe('lista de desejos (Sprint 8)', () => {
     expect(await a.list()).toEqual([])
   })
 })
+
+describe('importar coleção (Sprint 9)', () => {
+  type ImportBody = {
+    imported: number
+    failed: { index: number; message: string }[]
+    wishlistRemoved: number
+  }
+  async function setup(sub = 'google-a') {
+    const { client } = await loginAs({ sub, email: `${sub}@example.com` })
+    const run = async (mode: string, items: Record<string, unknown>[]) => {
+      const res = await client.post('/api/collection/import', { mode, items })
+      expect(res.status).toBe(200)
+      return json<ImportBody>(res)
+    }
+    const list = async () => (await json<CollectionBody>(await client.get('/api/collection'))).items
+    return { client, run, list }
+  }
+
+  it('exige login e limita o tamanho do lote', async () => {
+    const body = { mode: 'set', items: [{ cardId: 'base1-25' }] }
+    expect((await new Client().post('/api/collection/import', body)).status).toBe(401)
+    const { client } = await setup()
+    const items = Array.from({ length: 26 }, (_, i) => ({ cardId: `base1-${i}` }))
+    expect((await client.post('/api/collection/import', { mode: 'set', items })).status).toBe(400)
+  })
+
+  it('importa as cartas boas e aponta as que falharam', async () => {
+    const { run, list } = await setup()
+    const result = await run('set', [
+      { cardId: 'base1-25', quantity: 3 },
+      { cardId: 'missing' },
+      { cardId: 'base1-4-holo', variant: 'reverse' },
+    ])
+    expect(result.imported).toBe(1)
+    expect(result.failed.map((f) => f.index)).toEqual([1, 2])
+    expect(await list()).toMatchObject([
+      { cardId: 'base1-25', variant: 'normal', quantity: 3, name: 'Pikachu' },
+    ])
+  })
+
+  it('set repete sem duplicar; add soma; itens da mesma cópia se juntam', async () => {
+    const { run, list } = await setup()
+    const items = [
+      { cardId: 'base1-25', quantity: 2 },
+      { cardId: 'base1-25', variant: 'normal', quantity: 1 },
+    ]
+    await run('set', items)
+    await run('set', items)
+    expect(await list()).toMatchObject([{ quantity: 3 }])
+    await run('add', items)
+    expect(await list()).toMatchObject([{ quantity: 6 }])
+    await run('add', [{ cardId: 'base1-25', quantity: 9999 }])
+    expect(await list()).toMatchObject([{ quantity: 9999 }])
+  })
+
+  it('cópia que já existe não depende do TCGdex', async () => {
+    const { run, list } = await setup()
+    await run('set', [{ cardId: 'base1-25', variant: 'normal' }])
+    gone.add('base1-25')
+    try {
+      const again = await run('set', [{ cardId: 'base1-25', variant: 'normal', quantity: 5 }])
+      expect(again).toMatchObject({ imported: 1, failed: [] })
+    } finally {
+      gone.delete('base1-25')
+    }
+    expect(await list()).toMatchObject([{ quantity: 5 }])
+  })
+
+  it('cópia nova risca o desejo; acertar a quantidade de uma antiga não', async () => {
+    const { client, run } = await setup()
+    await run('set', [{ cardId: 'base1-25', variant: 'normal' }])
+    await client.post('/api/wishlist', { cardId: 'base1-25' })
+    await client.post('/api/wishlist', { cardId: 'base1-58' })
+    const items = ['base1-25', 'base1-58'].map((cardId) => ({ cardId, variant: 'normal' }))
+    expect((await run('set', items)).wishlistRemoved).toBe(1)
+  })
+
+  it('cada usuário importa só para a própria coleção', async () => {
+    const a = await setup('google-a')
+    const b = await setup('google-b')
+    await a.run('set', [{ cardId: 'base1-25', quantity: 4 }])
+    await b.run('set', [{ cardId: 'base1-25', quantity: 1 }])
+    expect(await a.list()).toMatchObject([{ quantity: 4 }])
+    expect(await b.list()).toMatchObject([{ quantity: 1 }])
+  })
+})
