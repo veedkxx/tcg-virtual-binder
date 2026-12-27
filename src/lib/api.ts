@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { OrganizeBy } from '../../shared/binderStyle'
+import type { CardNumber } from '../../shared/cardNumber'
 import type { Language } from '../../shared/languages'
 import {
   BinderDetailSchema,
@@ -14,6 +15,7 @@ import {
   ImportCollectionResponseSchema,
   IllustratorsResponseSchema,
   NewBinderCardsResponseSchema,
+  NumberedCardsResponseSchema,
   SearchCandidatesResponseSchema,
   MeResponseSchema,
   SetListResponseSchema,
@@ -75,6 +77,13 @@ export const api = {
 
   getCard: (id: string, lang: Language) =>
     request(`/api/cards/${encodeURIComponent(id)}?${qs({ lang })}`, CardDetailSchema),
+
+  /** Cartas com o número impresso (mais de uma se houver coleções com o mesmo total). */
+  findCardsByNumber: ({ number, total, setId }: CardNumber, lang: Language) =>
+    request(
+      `/api/cards/by-number?${qs({ number, lang, ...(total ? { total } : {}), ...(setId ? { setId } : {}) })}`,
+      NumberedCardsResponseSchema,
+    ),
 
   /** Todas as cópias, em todos os idiomas (o filtro por idioma é na tela). */
   getCollection: () => request('/api/collection', CollectionResponseSchema),

@@ -37,6 +37,7 @@ drizzle/              migrations geradas pelo drizzle-kit
 | --- | --- | --- |
 | GET | `/api/cards?q=&page=&lang=` | busca por nome (proxy do TCGdex, 20 por página) |
 | GET | `/api/cards/:id?lang=` | detalhe da carta |
+| GET | `/api/cards/by-number?number=&total=&setId=&lang=` | cartas pelo número impresso (scanner); `total` ou, nas promos, `setId` |
 | GET | `/api/collection?lang=` | cópias da coleção + totais (sem `lang`: todos os idiomas) |
 | POST | `/api/collection/complete` | completa categoria e tipos das cópias antigas (40 por vez) |
 | POST | `/api/collection` | `{ cardId, language?, variant?, condition?, quantity? }`; se a cópia já existe, **soma** a quantidade |
@@ -90,4 +91,4 @@ Se `TURSO_DATABASE_URL` for `file:...` dentro da Vercel, o servidor falha de pro
 
 ## Ainda fora do escopo
 
-Scanner e perfis públicos. Roadmap em [docs/roadmap.md](docs/roadmap.md).
+Perfis públicos. Roadmap em [docs/roadmap.md](docs/roadmap.md).
