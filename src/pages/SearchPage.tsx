@@ -2,8 +2,10 @@ import { useMemo } from 'react'
 import { ScanLine, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CardTile, CardTileSkeleton } from '@/components/CardTile'
+import { HomeCards } from '@/components/HomeCards'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAuth } from '@/hooks/useAuth'
 import { useCardSearch } from '@/hooks/useCards'
 import { useCollection } from '@/hooks/useCollection'
 import { useWishlist } from '@/hooks/useWishlist'
@@ -18,6 +20,7 @@ export function SearchPage() {
   const setPage = useUiStore((s) => s.setSearchPage)
   const languageLabel = LANGUAGE_LABELS[useUiStore((s) => s.language)].toLowerCase()
 
+  const { user, isLoading: authLoading } = useAuth()
   const debounced = useDebouncedValue(searchQuery.trim(), 400)
   const active = debounced.length >= 2
 
@@ -61,7 +64,9 @@ export function SearchPage() {
         </Button>
       </div>
 
-      {!active ? (
+      {!active && user ? (
+        <HomeCards userId={user.id} />
+      ) : !active && authLoading ? null : !active ? (
         <p className="py-16 text-center text-sm text-muted-foreground">
           Digite pelo menos 2 letras para buscar cartas em {languageLabel}.
         </p>
